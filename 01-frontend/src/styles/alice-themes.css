@@ -1,0 +1,379 @@
+/* ALICE AI Custom Theme - Extracted from Logo Image */
+
+:root {
+  /* ALICE AI Brand Colors - Extracted from Logo */
+  --alice-primary: #00ffff; /* Bright cyan/turquoise */
+  --alice-primary-rgb: 0, 255, 255;
+  --alice-secondary: #4dd0e1; /* Light cyan */
+  --alice-secondary-rgb: 77, 208, 225;
+  --alice-accent: #26c6da; /* Medium cyan */
+  --alice-accent-rgb: 38, 198, 218;
+  
+  /* Dark Navy/Blue Background from Logo */
+  --alice-dark-bg: #0a1929; /* Deep navy blue */
+  --alice-dark-bg-rgb: 10, 25, 41;
+  --alice-medium-bg: #1a2332; /* Medium navy */
+  --alice-medium-bg-rgb: 26, 35, 50;
+  --alice-light-bg: #2a3441; /* Lighter navy */
+  --alice-light-bg-rgb: 42, 52, 65;
+  
+  /* Circuit/Tech Colors */
+  --alice-circuit-blue: #00bcd4; /* Circuit line blue */
+  --alice-circuit-blue-rgb: 0, 188, 212;
+  --alice-glow-blue: #40e0d0; /* Glowing blue */
+  --alice-glow-blue-rgb: 64, 224, 208;
+  
+  /* Silver/Metallic from AA Logo */
+  --alice-silver: #b0bec5; /* Light silver */
+  --alice-silver-rgb: 176, 190, 197;
+  --alice-metal: #90a4ae; /* Medium silver */
+  --alice-metal-rgb: 144, 164, 174;
+  --alice-dark-metal: #607d8b; /* Dark silver */
+  --alice-dark-metal-rgb: 96, 125, 139;
+  
+  /* Semantic Colors */
+  --alice-success: #4caf50;
+  --alice-warning: #ff9800;
+  --alice-error: #f44336;
+  --alice-info: var(--alice-primary);
+}
+
+/* Dark Theme (Default - matches logo background) */
+.dark {
+  --background: var(--alice-dark-bg);
+  --background-rgb: var(--alice-dark-bg-rgb);
+  --foreground: var(--alice-silver);
+  --foreground-rgb: var(--alice-silver-rgb);
+  
+  --card: var(--alice-medium-bg);
+  --card-rgb: var(--alice-medium-bg-rgb);
+  --card-foreground: var(--alice-silver);
+  --card-foreground-rgb: var(--alice-silver-rgb);
+  
+  --popover: var(--alice-medium-bg);
+  --popover-foreground: var(--alice-silver);
+  
+  --primary: var(--alice-primary);
+  --primary-rgb: var(--alice-primary-rgb);
+  --primary-foreground: var(--alice-dark-bg);
+  
+  --secondary: var(--alice-light-bg);
+  --secondary-rgb: var(--alice-light-bg-rgb);
+  --secondary-foreground: var(--alice-silver);
+  --secondary-foreground-rgb: var(--alice-silver-rgb);
+  
+  --muted: var(--alice-light-bg);
+  --muted-rgb: var(--alice-light-bg-rgb);
+  --muted-foreground: var(--alice-metal);
+  --muted-foreground-rgb: var(--alice-metal-rgb);
+  
+  --accent: var(--alice-accent);
+  --accent-rgb: var(--alice-accent-rgb);
+  --accent-foreground: var(--alice-dark-bg);
+  
+  --destructive: var(--alice-error);
+  --destructive-foreground: white;
+  
+  --border: rgba(var(--alice-circuit-blue-rgb), 0.2);
+  --input: rgba(var(--alice-circuit-blue-rgb), 0.1);
+  --ring: var(--alice-primary);
+  
+  /* Custom Alice AI specific variables */
+  --alice-glow: 0 0 20px rgba(var(--alice-primary-rgb), 0.5);
+  --alice-text-glow: 0 0 10px rgba(var(--alice-primary-rgb), 0.8);
+  --alice-border-glow: 0 0 15px rgba(var(--alice-circuit-blue-rgb), 0.4);
+  --alice-card-shadow: 0 8px 32px rgba(var(--alice-primary-rgb), 0.1);
+}
+
+/* Light Theme (Inverted for contrast) */
+.light {
+  --background: #f8fafc;
+  --background-rgb: 248, 250, 252;
+  --foreground: var(--alice-dark-bg);
+  --foreground-rgb: var(--alice-dark-bg-rgb);
+  
+  --card: #ffffff;
+  --card-rgb: 255, 255, 255;
+  --card-foreground: var(--alice-dark-bg);
+  --card-foreground-rgb: var(--alice-dark-bg-rgb);
+  
+  --popover: #ffffff;
+  --popover-foreground: var(--alice-dark-bg);
+  
+  --primary: var(--alice-accent);
+  --primary-rgb: var(--alice-accent-rgb);
+  --primary-foreground: white;
+  
+  --secondary: #f1f5f9;
+  --secondary-rgb: 241, 245, 249;
+  --secondary-foreground: var(--alice-dark-bg);
+  --secondary-foreground-rgb: var(--alice-dark-bg-rgb);
+  
+  --muted: #f1f5f9;
+  --muted-rgb: 241, 245, 249;
+  --muted-foreground: var(--alice-dark-metal);
+  --muted-foreground-rgb: var(--alice-dark-metal-rgb);
+  
+  --accent: var(--alice-secondary);
+  --accent-rgb: var(--alice-secondary-rgb);
+  --accent-foreground: var(--alice-dark-bg);
+  
+  --destructive: var(--alice-error);
+  --destructive-foreground: white;
+  
+  --border: rgba(var(--alice-circuit-blue-rgb), 0.3);
+  --input: rgba(var(--alice-circuit-blue-rgb), 0.05);
+  --ring: var(--alice-accent);
+  
+  /* Custom Alice AI specific variables for light mode */
+  --alice-glow: 0 0 20px rgba(var(--alice-accent-rgb), 0.3);
+  --alice-text-glow: 0 0 10px rgba(var(--alice-accent-rgb), 0.6);
+  --alice-border-glow: 0 0 15px rgba(var(--alice-circuit-blue-rgb), 0.2);
+  --alice-card-shadow: 0 8px 32px rgba(var(--alice-accent-rgb), 0.08);
+}
+
+/* ALICE AI Specific Components */
+
+/* Logo and Branding */
+.alice-logo {
+  font-family: 'Inter', sans-serif;
+  font-weight: 700;
+  color: var(--alice-primary);
+  text-shadow: var(--alice-text-glow);
+  letter-spacing: -0.02em;
+}
+
+.alice-brand {
+  background: linear-gradient(135deg, var(--alice-primary) 0%, var(--alice-secondary) 50%, var(--alice-accent) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Circuit-style borders */
+.alice-circuit-border {
+  border: 1px solid var(--alice-circuit-blue);
+  box-shadow: var(--alice-border-glow);
+  position: relative;
+}
+
+.alice-circuit-border::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  right: -1px;
+  bottom: -1px;
+  background: linear-gradient(45deg, 
+    transparent 30%, 
+    var(--alice-circuit-blue) 50%, 
+    transparent 70%
+  );
+  border-radius: inherit;
+  opacity: 0.3;
+  animation: alice-circuit-flow 3s linear infinite;
+  z-index: -1;
+}
+
+@keyframes alice-circuit-flow {
+  0% { background-position: -100% -100%; }
+  100% { background-position: 100% 100%; }
+}
+
+/* Glowing buttons */
+.alice-glow-button {
+  background: linear-gradient(135deg, var(--alice-primary), var(--alice-secondary));
+  border: none;
+  color: var(--alice-dark-bg);
+  font-weight: 600;
+  box-shadow: var(--alice-glow);
+  transition: all 0.3s ease;
+}
+
+.alice-glow-button:hover {
+  box-shadow: 0 0 30px rgba(var(--alice-primary-rgb), 0.8);
+  transform: translateY(-1px);
+}
+
+/* Cards with Alice styling */
+.alice-card {
+  background: rgba(var(--card-rgb), 0.8);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(var(--alice-circuit-blue-rgb), 0.2);
+  border-radius: 16px;
+  box-shadow: var(--alice-card-shadow);
+  position: relative;
+  overflow: hidden;
+}
+
+.alice-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--alice-primary), transparent);
+  animation: alice-shimmer 3s infinite;
+}
+
+@keyframes alice-shimmer {
+  0% { left: -100%; }
+  100% { left: 100%; }
+}
+
+/* Status indicators with Alice colors */
+.alice-status-running {
+  background: linear-gradient(135deg, var(--alice-primary), var(--alice-secondary));
+  color: var(--alice-dark-bg);
+  box-shadow: 0 0 15px rgba(var(--alice-primary-rgb), 0.5);
+}
+
+.alice-status-stopped {
+  background: rgba(var(--alice-metal-rgb), 0.2);
+  color: var(--alice-metal);
+  border: 1px solid var(--alice-metal);
+}
+
+/* Navigation and tabs */
+.alice-nav-tab {
+  color: var(--alice-metal);
+  border-bottom: 2px solid transparent;
+  transition: all 0.3s ease;
+}
+
+.alice-nav-tab:hover {
+  color: var(--alice-secondary);
+  border-bottom-color: rgba(var(--alice-secondary-rgb), 0.5);
+}
+
+.alice-nav-tab.active {
+  color: var(--alice-primary);
+  border-bottom-color: var(--alice-primary);
+  text-shadow: var(--alice-text-glow);
+}
+
+/* Forms and inputs */
+.alice-input {
+  background: rgba(var(--card-rgb), 0.5);
+  border: 1px solid rgba(var(--alice-circuit-blue-rgb), 0.3);
+  border-radius: 8px;
+  color: var(--foreground);
+  transition: all 0.3s ease;
+}
+
+.alice-input:focus {
+  border-color: var(--alice-primary);
+  box-shadow: 0 0 0 2px rgba(var(--alice-primary-rgb), 0.2);
+  outline: none;
+}
+
+/* Scrollbars */
+.alice-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+
+.alice-scrollbar::-webkit-scrollbar-track {
+  background: var(--alice-medium-bg);
+  border-radius: 4px;
+}
+
+.alice-scrollbar::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--alice-primary), var(--alice-secondary));
+  border-radius: 4px;
+  box-shadow: inset 0 0 4px rgba(var(--alice-primary-rgb), 0.3);
+}
+
+.alice-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, var(--alice-secondary), var(--alice-accent));
+}
+
+/* Terminal styling */
+.alice-terminal {
+  background: var(--alice-dark-bg);
+  border: 1px solid var(--alice-circuit-blue);
+  border-radius: 8px;
+  font-family: 'Fira Code', 'Monaco', 'Consolas', monospace;
+  color: var(--alice-primary);
+  text-shadow: 0 0 5px rgba(var(--alice-primary-rgb), 0.5);
+}
+
+.alice-terminal .command {
+  color: var(--alice-secondary);
+}
+
+.alice-terminal .output {
+  color: var(--alice-silver);
+}
+
+.alice-terminal .error {
+  color: var(--alice-error);
+}
+
+/* Loading animations */
+.alice-loading {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 2px solid rgba(var(--alice-primary-rgb), 0.3);
+  border-radius: 50%;
+  border-top-color: var(--alice-primary);
+  animation: alice-spin 1s ease-in-out infinite;
+}
+
+@keyframes alice-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Pulse effect for active elements */
+.alice-pulse {
+  animation: alice-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes alice-pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.05);
+  }
+}
+
+/* Widget mode specific styling */
+.alice-widget-mode {
+  background: rgba(var(--alice-dark-bg-rgb), 0.95);
+  backdrop-filter: blur(20px);
+  border-right: 1px solid rgba(var(--alice-circuit-blue-rgb), 0.3);
+}
+
+/* Responsive utilities */
+@media (max-width: 768px) {
+  .alice-glow-button {
+    box-shadow: 0 0 15px rgba(var(--alice-primary-rgb), 0.3);
+  }
+  
+  .alice-card {
+    border-radius: 12px;
+  }
+}
+
+/* Accessibility improvements */
+@media (prefers-reduced-motion: reduce) {
+  .alice-circuit-border::before,
+  .alice-card::before,
+  .alice-loading,
+  .alice-pulse {
+    animation: none;
+  }
+}
+
+/* High contrast mode */
+@media (prefers-contrast: high) {
+  :root {
+    --alice-primary: #00ffff;
+    --alice-secondary: #ffffff;
+    --alice-accent: #00bcd4;
+  }
+}

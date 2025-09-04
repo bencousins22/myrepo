@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Aria AI Terminal
+Comment=Run the Aria AI Terminal desktop app
+Exec=/home/jamie/jamie/jamie_01/01/software/01-frontend/run-desktop.sh
+Icon=/home/jamie/jamie/jamie_01/01/software/01-frontend/app-icon.png
+Terminal=false
+Categories=Development;Utility;
+StartupNotify=true
+X-GNOME-UsesNotifications=true
+

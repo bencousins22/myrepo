@@ -1,0 +1,361 @@
+/* Manus AI Theme - Exact design system replication */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+:root {
+  /* Manus Brand Colors */
+  --manus-blue-50: #eff6ff;
+  --manus-blue-100: #dbeafe;
+  --manus-blue-200: #bfdbfe;
+  --manus-blue-300: #93c5fd;
+  --manus-blue-400: #60a5fa;
+  --manus-blue-500: #3b82f6;
+  --manus-blue-600: #2563eb;
+  --manus-blue-700: #1d4ed8;
+  --manus-blue-800: #1e40af;
+  --manus-blue-900: #1e3a8a;
+
+  /* Manus Neutral Colors */
+  --manus-slate-50: #f8fafc;
+  --manus-slate-100: #f1f5f9;
+  --manus-slate-200: #e2e8f0;
+  --manus-slate-300: #cbd5e1;
+  --manus-slate-400: #94a3b8;
+  --manus-slate-500: #64748b;
+  --manus-slate-600: #475569;
+  --manus-slate-700: #334155;
+  --manus-slate-800: #1e293b;
+  --manus-slate-900: #0f172a;
+
+  /* Success Colors */
+  --manus-green-400: #4ade80;
+  --manus-green-500: #22c55e;
+  --manus-green-600: #16a34a;
+
+  /* Warning Colors */
+  --manus-orange-400: #fb923c;
+  --manus-orange-500: #f97316;
+
+  /* Error Colors */
+  --manus-red-400: #f87171;
+  --manus-red-500: #ef4444;
+  --manus-red-600: #dc2626;
+
+  /* Typography */
+  --font-primary: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+
+  /* Spacing */
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 3rem;
+
+  /* Border Radius */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+
+  /* Gradients */
+  --gradient-primary: linear-gradient(135deg, var(--manus-blue-50) 0%, var(--manus-blue-100) 100%);
+  --gradient-secondary: linear-gradient(135deg, var(--manus-blue-500) 0%, var(--manus-blue-600) 100%);
+  --gradient-accent: linear-gradient(135deg, var(--manus-blue-400) 0%, var(--manus-blue-700) 100%);
+}
+
+/* Base Styles */
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--gradient-primary);
+  color: var(--manus-slate-900);
+  line-height: 1.6;
+}
+
+/* Manus Component Styles */
+.manus-dashboard {
+  background: var(--gradient-primary);
+  min-height: 100vh;
+  font-family: var(--font-primary);
+}
+
+.manus-header {
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--manus-slate-200);
+  padding: var(--space-lg);
+}
+
+.manus-title {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--manus-slate-900);
+  margin: 0;
+  background: var(--gradient-secondary);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.manus-badge {
+  background: var(--gradient-accent);
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-md);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.manus-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--manus-slate-200);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  transition: all 0.2s ease;
+}
+
+.manus-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+  border-color: var(--manus-blue-300);
+}
+
+.manus-session-active {
+  background: linear-gradient(135deg, var(--manus-blue-50) 0%, rgba(59, 130, 246, 0.1) 100%);
+  border-color: var(--manus-blue-300);
+  box-shadow: 0 0 0 1px var(--manus-blue-200), var(--shadow-sm);
+}
+
+.manus-button-primary {
+  background: var(--gradient-secondary);
+  color: white;
+  border: none;
+  border-radius: var(--radius-md);
+  padding: var(--space-sm) var(--space-lg);
+  font-weight: 500;
+  font-size: 0.875rem;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.manus-button-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+  filter: brightness(1.05);
+}
+
+.manus-button-secondary {
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--manus-slate-700);
+  border: 1px solid var(--manus-slate-200);
+  border-radius: var(--radius-md);
+  padding: var(--space-sm) var(--space-lg);
+  font-weight: 500;
+  font-size: 0.875rem;
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+
+.manus-button-secondary:hover {
+  background: white;
+  border-color: var(--manus-blue-300);
+  color: var(--manus-blue-700);
+}
+
+.manus-input {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--manus-slate-200);
+  border-radius: var(--radius-md);
+  padding: var(--space-sm) var(--space-md);
+  font-size: 0.875rem;
+  transition: all 0.2s ease;
+  outline: none;
+}
+
+.manus-input:focus {
+  border-color: var(--manus-blue-500);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.manus-message-user {
+  background: var(--gradient-secondary);
+  color: white;
+  border-radius: var(--radius-lg);
+  padding: var(--space-md);
+  margin-left: auto;
+  max-width: 80%;
+  box-shadow: var(--shadow-sm);
+}
+
+.manus-message-assistant {
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--manus-slate-800);
+  border: 1px solid var(--manus-slate-200);
+  border-radius: var(--radius-lg);
+  padding: var(--space-md);
+  margin-right: auto;
+  max-width: 80%;
+  box-shadow: var(--shadow-sm);
+}
+
+.manus-status-active {
+  color: var(--manus-green-600);
+  background: rgba(34, 197, 94, 0.1);
+  border: 1px solid var(--manus-green-400);
+  border-radius: var(--radius-sm);
+  padding: var(--space-xs) var(--space-sm);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.manus-status-completed {
+  color: var(--manus-slate-600);
+  background: rgba(100, 116, 139, 0.1);
+  border: 1px solid var(--manus-slate-300);
+  border-radius: var(--radius-sm);
+  padding: var(--space-xs) var(--space-sm);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.manus-credits-bar {
+  background: var(--manus-slate-200);
+  border-radius: var(--radius-sm);
+  height: 4px;
+  overflow: hidden;
+}
+
+.manus-credits-progress {
+  background: var(--gradient-secondary);
+  height: 100%;
+  border-radius: var(--radius-sm);
+  transition: width 0.3s ease;
+}
+
+.manus-scroll-area {
+  scrollbar-width: thin;
+  scrollbar-color: var(--manus-slate-300) transparent;
+}
+
+.manus-scroll-area::-webkit-scrollbar {
+  width: 6px;
+}
+
+.manus-scroll-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.manus-scroll-area::-webkit-scrollbar-thumb {
+  background: var(--manus-slate-300);
+  border-radius: var(--radius-sm);
+}
+
+.manus-scroll-area::-webkit-scrollbar-thumb:hover {
+  background: var(--manus-slate-400);
+}
+
+/* Animation Classes */
+.manus-fade-in {
+  animation: manusFadeIn 0.3s ease-out;
+}
+
+@keyframes manusFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.manus-slide-in {
+  animation: manusSlideIn 0.4s ease-out;
+}
+
+@keyframes manusSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.manus-pulse {
+  animation: manusPulse 2s ease-in-out infinite;
+}
+
+@keyframes manusPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .manus-dashboard {
+    padding: var(--space-sm);
+  }
+  
+  .manus-title {
+    font-size: 1.5rem;
+  }
+  
+  .manus-card {
+    margin-bottom: var(--space-md);
+  }
+}
+
+/* Dark Mode Support */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --manus-slate-50: #0f172a;
+    --manus-slate-100: #1e293b;
+    --manus-slate-200: #334155;
+    --manus-slate-300: #475569;
+    --manus-slate-400: #64748b;
+    --manus-slate-500: #94a3b8;
+    --manus-slate-600: #cbd5e1;
+    --manus-slate-700: #e2e8f0;
+    --manus-slate-800: #f1f5f9;
+    --manus-slate-900: #f8fafc;
+  }
+  
+  .manus-dashboard {
+    background: linear-gradient(135deg, var(--manus-slate-900) 0%, var(--manus-slate-800) 100%);
+  }
+  
+  .manus-card {
+    background: rgba(30, 41, 59, 0.95);
+    border-color: var(--manus-slate-700);
+  }
+}

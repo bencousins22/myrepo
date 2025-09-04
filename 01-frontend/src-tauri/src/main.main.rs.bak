@@ -1,0 +1,1069 @@
+// Prevents additional console window on Windows in release, DO NOT REMOVE!!
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use std::collections::HashMap;
+use std::process::{Command, Child, Stdio};
+use std::sync::{Arc, Mutex};
+use std::time::{SystemTime, UNIX_EPOCH};
+use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio::sync::broadcast;
+use tokio_util::codec::{FramedRead, LinesCodec};
+use tauri::{State, Manager, Emitter};
+use serde::{Deserialize, Serialize};
+use futures_util::StreamExt;
+use uuid::Uuid;
+use regex::Regex;
+use base64::{Engine as _, engine::general_purpose};
+use std::fs;
+use std::path::PathBuf;
+use std::env;
+
+// Enhanced server state management with process monitoring
+#[derive(Default)]
+struct ServerState {
+    child_process: Arc<Mutex<Option<Child>>>,
+    process_id: Arc<Mutex<Option<String>>>,
+    output_sender: Arc<Mutex<Option<broadcast::Sender<TerminalOutput>>>>,
+    settings: Arc<Mutex<AppSettings>>,
+    metrics: Arc<Mutex<ProcessMetrics>>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+struct ServerConfig {
+    server_host: String,
+    server_port: u16,
+    expose: bool,
+    qr: bool,
+    multimodal: bool,
+    gpt5: bool,
+    profile: String,
+    // Enhanced configuration options
+    model: Option<String>,
+    provider: Option<String>,
+    temperature: Option<f32>,
+    max_tokens: Option<u32>,
+    context_window: Option<u32>,
+    auto_run: Option<bool>,
+    safety_mode: Option<String>,
+    budget_limit: Option<f32>,
+    custom_system_message: Option<String>,
+    local_model: Option<String>,
+    api_key: Option<String>,
+    api_base: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone, Default)]
+struct AppSettings {
+    theme: String,
+    auto_start: bool,
+    save_conversations: bool,
+    terminal_font_size: u32,
+    terminal_theme: String,
+    notification_enabled: bool,
+    shortcuts_enabled: bool,
+    last_used_profile: String,
+    model_providers: Vec<ModelProvider>,
+    custom_profiles: Vec<CustomProfile>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+struct ModelProvider {
+    name: String,
+    api_base: String,
+    models: Vec<String>,
+    requires_key: bool,
+    supports_vision: bool,
+    supports_tools: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+struct CustomProfile {
+    id: String,
+    name: String,
+    config: ServerConfig,
+    created_at: String,
+}
+
+#[derive(Debug, Serialize, Clone)]
+struct ServerStatus {
+    running: bool,
+    url: String,
+    livekit_url: Option<String>,
+    process_id: Option<String>,
+    uptime: Option<u64>,
+    memory_usage: Option<u64>,
+    cpu_usage: Option<f32>,
+}
+
+#[derive(Debug, Serialize, Clone)]
+struct TerminalOutput {
+    id: String,
+    timestamp: u64,
+    content: String,
+    output_type: String, // "stdout", "stderr", "info", "error", "warning"
+    ansi_formatted: bool,
+    process_id: Option<String>,
+    tags: Vec<String>,
+}
+
+#[derive(Debug, Serialize, Clone)]
+struct ProcessMetrics {
+    start_time: u64,
+    total_output_lines: u64,
+    error_count: u64,
+    warning_count: u64,
+    last_activity: u64,
+    memory_peak: u64,
+    cpu_average: f32,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+struct SystemState {
+    id: String,
+    timestamp: u64,
+    process_state: serde_json::Value,
+    conversation_context: Vec<String>,
+    active_commands: Vec<String>,
+    environment_variables: std::collections::HashMap<String, String>,
+    working_directory: String,
+    memory_snapshot: serde_json::Value,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+struct RecoveryContext {
+    terminal_output: Vec<TerminalOutput>,
+    system_state: Option<SystemState>,
+    error_patterns: Vec<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+struct ApiKeyEntry {
+    id: String,
+    name: String,
+    provider: String,
+    key: String,
+    created_at: String,
+    last_used: Option<String>,
+    is_active: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+struct LastRunData {
+    timestamp: String,
+    config: ServerConfig,
+    success: bool,
+    error_message: Option<String>,
+    execution_time: Option<u64>,
+}
+
+impl Default for ProcessMetrics {
+    fn default() -> Self {
+        Self {
+            start_time: SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs(),
+            total_output_lines: 0,
+            error_count: 0,
+            warning_count: 0,
+            last_activity: 0,
+            memory_peak: 0,
+            cpu_average: 0.0,
+        }
+    }
+}
+
+// Enhanced Tauri commands
+#[tauri::command]
+fn greet(name: &str) -> String {
+    format!("Hello, {}! Welcome to the enhanced 01 Voice Interface!", name)
+}
+
+#[tauri::command]
+async fn start_01_server(
+    config: ServerConfig,
+    state: State<'_, ServerState>,
+    app: tauri::AppHandle
+) -> Result<ServerStatus, String> {
+    let mut child_process = state.child_process.lock().unwrap();
+    
+    // Check if server is already running
+    if child_process.is_some() {
+        return Err("Server is already running".to_string());
+    }
+
+    // Generate unique process ID
+    let process_id = Uuid::new_v4().to_string();
+    *state.process_id.lock().unwrap() = Some(process_id.clone());
+
+    // Build comprehensive command arguments
+    let mut args = vec![
+        "run".to_string(),
+        "01".to_string(),
+        "--server".to_string(),
+        "livekit".to_string(),
+        "--server-host".to_string(),
+        config.server_host.clone(),
+        "--server-port".to_string(),
+        config.server_port.to_string(),
+        "--profile".to_string(),
+        config.profile.clone(),
+    ];
+
+    // Add optional flags
+    if config.expose { args.push("--expose".to_string()); }
+    if config.qr { args.push("--qr".to_string()); }
+    if config.gpt5 { 
+        args.push("--gpt5".to_string()); 
+    } else if config.multimodal { 
+        args.push("--multimodal".to_string()); 
+    }
+
+    // Add enhanced configuration options
+    if let Some(model) = &config.model {
+        args.extend(["--model".to_string(), model.clone()]);
+    }
+    if let Some(temperature) = config.temperature {
+        args.extend(["--temperature".to_string(), temperature.to_string()]);
+    }
+    if let Some(max_tokens) = config.max_tokens {
+        args.extend(["--max-tokens".to_string(), max_tokens.to_string()]);
+    }
+    if let Some(auto_run) = config.auto_run {
+        if auto_run {
+            args.push("--auto-run".to_string());
+        }
+    }
+    if let Some(safety_mode) = &config.safety_mode {
+        args.extend(["--safety".to_string(), safety_mode.clone()]);
+    }
+
+    // Start the process with stdio piping for terminal integration
+    let mut cmd = Command::new("poetry");
+    cmd.args(&args)
+       .current_dir(".")
+       .stdout(Stdio::piped())
+       .stderr(Stdio::piped())
+       .stdin(Stdio::piped());
+
+    match cmd.spawn() {
+        Ok(mut child) => {
+            // Set up terminal output streaming
+            let (output_sender, _) = broadcast::channel(1000);
+            *state.output_sender.lock().unwrap() = Some(output_sender.clone());
+            
+            // Reset metrics
+            *state.metrics.lock().unwrap() = ProcessMetrics::default();
+
+            // Handle stdout streaming
+            if let Some(stdout) = child.stdout.take() {
+                let sender = output_sender.clone();
+                let app_handle = app.clone();
+                let proc_id = process_id.clone();
+                
+                tokio::spawn(async move {
+                    let reader = BufReader::new(stdout);
+                    let mut lines = reader.lines();
+                    
+                    while let Ok(Some(line)) = lines.next_line().await {
+                        let output = TerminalOutput {
+                            id: Uuid::new_v4().to_string(),
+                            timestamp: SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64,
+                            content: line.clone(),
+                            output_type: "stdout".to_string(),
+                            ansi_formatted: contains_ansi_codes(&line),
+                            process_id: Some(proc_id.clone()),
+                            tags: extract_log_tags(&line),
+                        };
+                        
+                        // Send to broadcast channel
+                        let _ = sender.send(output.clone());
+                        
+                        // Emit to frontend
+                        let _ = app_handle.emit("terminal-output", &output);
+                    }
+                });
+            }
+
+            // Handle stderr streaming
+            if let Some(stderr) = child.stderr.take() {
+                let sender = output_sender.clone();
+                let app_handle = app.clone();
+                let proc_id = process_id.clone();
+                
+                tokio::spawn(async move {
+                    let reader = BufReader::new(stderr);
+                    let mut lines = reader.lines();
+                    
+                    while let Ok(Some(line)) = lines.next_line().await {
+                        let output_type = if line.contains("ERROR") || line.contains("Error") {
+                            "error"
+                        } else if line.contains("WARN") || line.contains("Warning") {
+                            "warning"
+                        } else {
+                            "stderr"
+                        };
+                        
+                        let output = TerminalOutput {
+                            id: Uuid::new_v4().to_string(),
+                            timestamp: SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64,
+                            content: line.clone(),
+                            output_type: output_type.to_string(),
+                            ansi_formatted: contains_ansi_codes(&line),
+                            process_id: Some(proc_id.clone()),
+                            tags: extract_log_tags(&line),
+                        };
+                        
+                        let _ = sender.send(output.clone());
+                        let _ = app_handle.emit("terminal-output", &output);
+                    }
+                });
+            }
+
+            *child_process = Some(child);
+            
+            // Generate server URLs
+            let server_url = if config.expose {
+                "https://your-ngrok-url.ngrok.io".to_string()
+            } else {
+                format!("http://{}:{}", config.server_host, config.server_port)
+            };
+            
+            let livekit_url = if config.multimodal || config.gpt5 {
+                Some(format!("ws://{}:{}", config.server_host, config.server_port))
+            } else {
+                None
+            };
+
+            Ok(ServerStatus {
+                running: true,
+                url: server_url,
+                livekit_url,
+                process_id: Some(process_id),
+                uptime: Some(0),
+                memory_usage: None,
+                cpu_usage: None,
+            })
+        }
+        Err(e) => Err(format!("Failed to start server: {}", e)),
+    }
+}
+
+#[tauri::command]
+async fn stop_01_server(state: State<'_, ServerState>, app: tauri::AppHandle) -> Result<String, String> {
+    let mut child_process = state.child_process.lock().unwrap();
+    
+    match child_process.take() {
+        Some(mut child) => {
+            // Send termination signal gracefully first
+            match child.kill() {
+                Ok(_) => {
+                    let _ = child.wait();
+                    
+                    // Clean up state
+                    *state.process_id.lock().unwrap() = None;
+                    *state.output_sender.lock().unwrap() = None;
+                    
+                    // Emit server stopped event
+                    let _ = app.emit("server-stopped", ());
+                    
+                    Ok("Server stopped successfully".to_string())
+                }
+                Err(e) => Err(format!("Failed to stop server: {}", e)),
+            }
+        }
+        None => Err("No server is currently running".to_string()),
+    }
+}
+
+#[tauri::command]
+async fn get_server_status(state: State<'_, ServerState>) -> Result<ServerStatus, String> {
+    let child_process = state.child_process.lock().unwrap();
+    let process_id = state.process_id.lock().unwrap();
+    let metrics = state.metrics.lock().unwrap();
+    
+    let running = child_process.is_some();
+    
+    if running {
+        let uptime = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs() - metrics.start_time;
+            
+        Ok(ServerStatus {
+            running: true,
+            url: "http://localhost:10101".to_string(), // Default URL
+            livekit_url: Some("ws://localhost:10101".to_string()),
+            process_id: process_id.clone(),
+            uptime: Some(uptime),
+            memory_usage: Some(metrics.memory_peak),
+            cpu_usage: Some(metrics.cpu_average),
+        })
+    } else {
+        Ok(ServerStatus {
+            running: false,
+            url: "".to_string(),
+            livekit_url: None,
+            process_id: None,
+            uptime: None,
+            memory_usage: None,
+            cpu_usage: None,
+        })
+    }
+}
+
+#[tauri::command]
+async fn send_terminal_input(
+    input: String, 
+    state: State<'_, ServerState>,
+    app: tauri::AppHandle
+) -> Result<String, String> {
+    let mut child_process = state.child_process.lock().unwrap();
+    
+    match child_process.as_mut() {
+        Some(child) => {
+            if let Some(stdin) = child.stdin.as_mut() {
+                use std::io::Write;
+                match writeln!(stdin, "{}", input) {
+                    Ok(_) => {
+                        // Emit input event to frontend
+                        let input_output = TerminalOutput {
+                            id: Uuid::new_v4().to_string(),
+                            timestamp: SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis() as u64,
+                            content: format!("> {}", input),
+                            output_type: "input".to_string(),
+                            ansi_formatted: false,
+                            process_id: state.process_id.lock().unwrap().clone(),
+                            tags: vec!["user-input".to_string()],
+                        };
+                        
+                        let _ = app.emit("terminal-output", &input_output);
+                        Ok("Input sent successfully".to_string())
+                    }
+                    Err(e) => Err(format!("Failed to send input: {}", e)),
+                }
+            } else {
+                Err("Process stdin not available".to_string())
+            }
+        }
+        None => Err("No server process is running".to_string()),
+    }
+}
+
+#[tauri::command]
+async fn get_terminal_history(
+    state: State<'_, ServerState>,
+    limit: Option<usize>
+) -> Result<Vec<TerminalOutput>, String> {
+    // This would typically read from a persistent log file or buffer
+    // For now, return empty array as history is streamed real-time
+    Ok(vec![])
+}
+
+#[tauri::command]
+async fn clear_terminal_history(state: State<'_, ServerState>) -> Result<String, String> {
+    // Clear any buffered terminal history
+    Ok("Terminal history cleared".to_string())
+}
+
+#[tauri::command]
+async fn get_app_settings(state: State<'_, ServerState>) -> Result<AppSettings, String> {
+    let settings = state.settings.lock().unwrap();
+    Ok(settings.clone())
+}
+
+#[tauri::command]
+async fn save_app_settings(
+    settings: AppSettings,
+    state: State<'_, ServerState>
+) -> Result<String, String> {
+    *state.settings.lock().unwrap() = settings;
+    // Here you would typically persist to file
+    Ok("Settings saved successfully".to_string())
+}
+
+#[tauri::command]
+async fn get_process_metrics(state: State<'_, ServerState>) -> Result<ProcessMetrics, String> {
+    let metrics = state.metrics.lock().unwrap();
+    Ok(metrics.clone())
+}
+
+#[tauri::command]
+async fn restart_server(
+    config: ServerConfig,
+    state: State<'_, ServerState>,
+    app: tauri::AppHandle
+) -> Result<ServerStatus, String> {
+    // Stop current server
+    let _ = stop_01_server(state.clone(), app.clone()).await;
+    
+    // Wait a moment for cleanup
+    tokio::time::sleep(tokio::time::Duration::from_secs(1)).await;
+    
+    // Start new server
+    start_01_server(config, state, app).await
+}
+
+#[tauri::command]
+async fn export_conversation_history() -> Result<String, String> {
+    // Export conversation history as JSON
+    let export_data = serde_json::json!({
+        "exported_at": SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs(),
+        "conversations": [],
+        "settings": {},
+    });
+    
+    Ok(export_data.to_string())
+}
+
+#[tauri::command]
+async fn save_system_state(state: SystemState) -> Result<String, String> {
+    let app_data_dir = tauri::path::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    let states_dir = app_data_dir.join("01-frontend").join("states");
+    
+    // Create directory if it doesn't exist
+    if let Err(e) = fs::create_dir_all(&states_dir) {
+        return Err(format!("Failed to create states directory: {}", e));
+    }
+    
+    let state_file = states_dir.join(format!("state_{}.json", state.id));
+    
+    match serde_json::to_string_pretty(&state) {
+        Ok(json) => {
+            if let Err(e) = fs::write(&state_file, json) {
+                Err(format!("Failed to save state: {}", e))
+            } else {
+                Ok(format!("State saved to {:?}", state_file))
+            }
+        }
+        Err(e) => Err(format!("Failed to serialize state: {}", e))
+    }
+}
+
+#[tauri::command]
+async fn load_system_state(state_id: String) -> Result<SystemState, String> {
+    let app_data_dir = tauri::path::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    let state_file = app_data_dir.join("01-frontend").join("states").join(format!("state_{}.json", state_id));
+    
+    match fs::read_to_string(&state_file) {
+        Ok(content) => {
+            match serde_json::from_str::<SystemState>(&content) {
+                Ok(state) => Ok(state),
+                Err(e) => Err(format!("Failed to parse state: {}", e))
+            }
+        }
+        Err(e) => Err(format!("Failed to load state: {}", e))
+    }
+}
+
+#[tauri::command]
+async fn query_claude_for_recovery(
+    query: String,
+    context: RecoveryContext
+) -> Result<String, String> {
+    // In a real implementation, this would send the query to Claude's API
+    // For now, we'll provide a comprehensive fallback response
+    
+    let response = format!(
+        "ANALYSIS: Detected errors in 01 interpreter execution based on terminal output analysis.\n\n\
+        RECOVERY_COMMANDS:\n\
+        - Check if poetry is properly installed and configured\n\
+        - Verify all dependencies: poetry install --no-dev\n\
+        - Restart the 01 server with fresh environment\n\
+        - Clear any corrupted cache files: rm -rf __pycache__ .pytest_cache\n\
+        - Check API keys and configuration files\n\
+        - Verify network connectivity if using remote services\n\n\
+        ENHANCEMENTS:\n\
+        - Add retry mechanisms for network operations\n\
+        - Implement better error logging and monitoring\n\
+        - Add graceful degradation for service failures\n\
+        - Include health checks for critical dependencies\n\n\
+        PREVENTION:\n\
+        - Regular dependency updates and security patches\n\
+        - Configuration validation on startup\n\
+        - Automated testing for error scenarios\n\
+        - Monitoring and alerting for system health"
+    );
+    
+    // Log the recovery attempt
+    let app_data_dir = tauri::path::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    let logs_dir = app_data_dir.join("01-frontend").join("recovery_logs");
+    
+    if let Ok(_) = fs::create_dir_all(&logs_dir) {
+        let log_entry = serde_json::json!({
+            "timestamp": SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs(),
+            "query": query,
+            "context_lines": context.terminal_output.len(),
+            "response": response.clone()
+        });
+        
+        let log_file = logs_dir.join(format!("recovery_{}.json", 
+            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs()));
+        let _ = fs::write(log_file, serde_json::to_string_pretty(&log_entry).unwrap_or_default());
+    }
+    
+    Ok(response)
+}
+
+#[tauri::command]
+async fn get_conversation_logs(limit: Option<usize>) -> Result<Vec<TerminalOutput>, String> {
+    let app_data_dir = tauri::path::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    let logs_dir = app_data_dir.join("01-frontend").join("conversation_logs");
+    
+    // This would typically read from persistent conversation logs
+    // For now, return empty array as conversations are managed in memory
+    Ok(vec![])
+}
+
+#[tauri::command]
+async fn save_conversation_logs(
+    conversation: Vec<TerminalOutput>
+) -> Result<String, String> {
+    let app_data_dir = tauri::path::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    let logs_dir = app_data_dir.join("01-frontend").join("conversation_logs");
+
+    if let Err(e) = fs::create_dir_all(&logs_dir) {
+        return Err(format!("Failed to create logs directory: {}", e));
+    }
+
+    let timestamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+    let log_file = logs_dir.join(format!("conversation_{}.json", timestamp));
+
+    let log_data = serde_json::json!({
+        "timestamp": timestamp,
+        "conversation_length": conversation.len(),
+        "conversation": conversation
+    });
+
+    match serde_json::to_string_pretty(&log_data) {
+        Ok(json) => {
+            if let Err(e) = fs::write(&log_file, json) {
+                Err(format!("Failed to save conversation logs: {}", e))
+            } else {
+                Ok(format!("Conversation saved to {:?}", log_file))
+            }
+        }
+        Err(e) => Err(format!("Failed to serialize conversation: {}", e))
+    }
+}
+
+#[tauri::command]
+async fn save_api_key(
+    name: String,
+    provider: String,
+    key: String
+) -> Result<String, String> {
+    let app_data_dir = tauri::path::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    let keys_dir = app_data_dir.join("01-frontend").join("api_keys");
+
+    if let Err(e) = fs::create_dir_all(&keys_dir) {
+        return Err(format!("Failed to create keys directory: {}", e));
+    }
+
+    let key_id = Uuid::new_v4().to_string();
+    let key_entry = ApiKeyEntry {
+        id: key_id.clone(),
+        name,
+        provider,
+        key,
+        created_at: SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs().to_string(),
+        last_used: None,
+        is_active: true,
+    };
+
+    let key_file = keys_dir.join(format!("{}.json", key_id));
+
+    match serde_json::to_string_pretty(&key_entry) {
+        Ok(json) => {
+            if let Err(e) = fs::write(&key_file, json) {
+                Err(format!("Failed to save API key: {}", e))
+            } else {
+                Ok(format!("API key '{}' saved successfully", key_entry.name))
+            }
+        }
+        Err(e) => Err(format!("Failed to serialize API key: {}", e))
+    }
+}
+
+#[tauri::command]
+async fn get_api_keys() -> Result<Vec<ApiKeyEntry>, String> {
+    let app_data_dir = tauri::path::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    let keys_dir = app_data_dir.join("01-frontend").join("api_keys");
+
+    if !keys_dir.exists() {
+        return Ok(vec![]);
+    }
+
+    let mut keys = Vec::new();
+
+    if let Ok(entries) = fs::read_dir(&keys_dir) {
+        for entry in entries {
+            if let Ok(entry) = entry {
+                let path = entry.path();
+                if path.extension().and_then(|s| s.to_str()) == Some("json") {
+                    match fs::read_to_string(&path) {
+                        Ok(content) => {
+                            match serde_json::from_str::<ApiKeyEntry>(&content) {
+                                Ok(key_entry) => keys.push(key_entry),
+                                Err(e) => eprintln!("Failed to parse API key file {:?}: {}", path, e)
+                            }
+                        }
+                        Err(e) => eprintln!("Failed to read API key file {:?}: {}", path, e)
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(keys)
+}
+
+#[tauri::command]
+async fn delete_api_key(key_id: String) -> Result<String, String> {
+    let app_data_dir = tauri::path::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    let key_file = app_data_dir.join("01-frontend").join("api_keys").join(format!("{}.json", key_id));
+
+    if key_file.exists() {
+        match fs::remove_file(&key_file) {
+            Ok(_) => Ok(format!("API key {} deleted successfully", key_id)),
+            Err(e) => Err(format!("Failed to delete API key: {}", e))
+        }
+    } else {
+        Err(format!("API key {} not found", key_id))
+    }
+}
+
+#[tauri::command]
+async fn save_last_run_data(run_data: LastRunData) -> Result<String, String> {
+    let app_data_dir = tauri::path::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    let runs_dir = app_data_dir.join("01-frontend").join("last_runs");
+
+    if let Err(e) = fs::create_dir_all(&runs_dir) {
+        return Err(format!("Failed to create runs directory: {}", e));
+    }
+
+    let run_file = runs_dir.join("last_run.json");
+
+    match serde_json::to_string_pretty(&run_data) {
+        Ok(json) => {
+            if let Err(e) = fs::write(&run_file, json) {
+                Err(format!("Failed to save last run data: {}", e))
+            } else {
+                Ok("Last run data saved successfully".to_string())
+            }
+        }
+        Err(e) => Err(format!("Failed to serialize run data: {}", e))
+    }
+}
+
+#[tauri::command]
+async fn get_last_run_data() -> Result<Option<LastRunData>, String> {
+    let app_data_dir = tauri::path::data_dir().unwrap_or_else(|| PathBuf::from("."));
+    let run_file = app_data_dir.join("01-frontend").join("last_runs").join("last_run.json");
+
+    if !run_file.exists() {
+        return Ok(None);
+    }
+
+    match fs::read_to_string(&run_file) {
+        Ok(content) => {
+            match serde_json::from_str::<LastRunData>(&content) {
+                Ok(run_data) => Ok(Some(run_data)),
+                Err(e) => Err(format!("Failed to parse last run data: {}", e))
+            }
+        }
+        Err(e) => Err(format!("Failed to read last run data: {}", e))
+    }
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+struct ProfileInfo {
+    name: String,
+    path: String,
+    content: String,
+    system_message: String,
+}
+
+#[tauri::command]
+async fn get_available_profiles() -> Result<Vec<ProfileInfo>, String> {
+    let profiles_dir = PathBuf::from("./source/server/profiles");
+
+    if !profiles_dir.exists() {
+        return Err("Profiles directory not found".to_string());
+    }
+
+    let mut profiles = Vec::new();
+
+    if let Ok(entries) = fs::read_dir(&profiles_dir) {
+        for entry in entries {
+            if let Ok(entry) = entry {
+                let path = entry.path();
+                if path.extension().and_then(|s| s.to_str()) == Some("py") {
+                    if let Some(file_name) = path.file_stem().and_then(|s| s.to_str()) {
+                        match fs::read_to_string(&path) {
+                            Ok(content) => {
+                                // Extract system message from the content
+                                let system_message = extract_system_message(&content);
+
+                                profiles.push(ProfileInfo {
+                                    name: file_name.to_string(),
+                                    path: path.to_string_lossy().to_string(),
+                                    content,
+                                    system_message,
+                                });
+                            }
+                            Err(e) => {
+                                eprintln!("Failed to read profile {}: {}", file_name, e);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(profiles)
+}
+
+#[tauri::command]
+async fn update_profile_system_message(
+    profile_name: String,
+    new_system_message: String
+) -> Result<String, String> {
+    let profile_path = PathBuf::from("./source/server/profiles")
+        .join(format!("{}.py", profile_name));
+
+    if !profile_path.exists() {
+        return Err(format!("Profile {} not found", profile_name));
+    }
+
+    match fs::read_to_string(&profile_path) {
+        Ok(content) => {
+            // Replace the system message in the content
+            let updated_content = update_system_message_in_content(&content, &new_system_message);
+
+            match fs::write(&profile_path, updated_content) {
+                Ok(_) => Ok(format!("Profile {} updated successfully", profile_name)),
+                Err(e) => Err(format!("Failed to write profile: {}", e))
+            }
+        }
+        Err(e) => Err(format!("Failed to read profile: {}", e))
+    }
+}
+
+fn extract_system_message(content: &str) -> String {
+    // Look for the system_message assignment in the Python file
+    if let Some(start) = content.find("interpreter.system_message = r\"\"\"") {
+        let start = start + "interpreter.system_message = r\"\"\"".len();
+        if let Some(end) = content[start..].find("\"\"\".strip()") {
+            let end = start + end;
+            return content[start..end].to_string();
+        }
+    }
+
+    // Fallback: look for any system_message assignment
+    if let Some(start) = content.find("system_message = ") {
+        let start = start + "system_message = ".len();
+        if let Some(end) = content[start..].find("\n") {
+            let end = start + end;
+            return content[start..end].trim_matches('"').trim_matches('\'').to_string();
+        }
+    }
+
+    "Default system message".to_string()
+}
+
+fn update_system_message_in_content(content: &str, new_message: &str) -> String {
+    // Look for the system_message assignment pattern
+    if let Some(start) = content.find("interpreter.system_message = r\"\"\"") {
+        let start_pos = start + "interpreter.system_message = r\"\"\"".len();
+        if let Some(end) = content[start_pos..].find("\"\"\".strip()") {
+            let end_pos = start_pos + end;
+            let before = &content[..start_pos];
+            let after = &content[end_pos..];
+            return format!("{}r\"\"\"{}\"\"\".strip()", before, new_message);
+        }
+    }
+
+    // If not found, append it
+    format!("{}\n\ninterpreter.system_message = r\"\"\"{}\"\"\".strip()", content, new_message)
+}
+
+// Utility functions
+fn contains_ansi_codes(text: &str) -> bool {
+    let ansi_regex = Regex::new(r"\x1b\[[0-9;]*[mGKHF]").unwrap();
+    ansi_regex.is_match(text)
+}
+
+fn extract_log_tags(text: &str) -> Vec<String> {
+    let mut tags = Vec::new();
+    
+    if text.contains("ERROR") || text.contains("Error") {
+        tags.push("error".to_string());
+    }
+    if text.contains("WARN") || text.contains("Warning") {
+        tags.push("warning".to_string());
+    }
+    if text.contains("INFO") || text.contains("Info") {
+        tags.push("info".to_string());
+    }
+    if text.contains("DEBUG") || text.contains("Debug") {
+        tags.push("debug".to_string());
+    }
+    if text.contains("LiveKit") {
+        tags.push("livekit".to_string());
+    }
+    if text.contains("OpenAI") || text.contains("GPT") {
+        tags.push("ai".to_string());
+    }
+    
+    tags
+}
+
+fn main() {
+    tauri::Builder::default()
+        .manage(ServerState::default())
+        .invoke_handler(tauri::generate_handler![
+            greet,
+            start_01_server,
+            stop_01_server,
+            get_server_status,
+            send_terminal_input,
+            send_message_to_server,
+            get_terminal_history,
+            clear_terminal_history,
+            get_app_settings,
+            save_app_settings,
+            get_process_metrics,
+            restart_server,
+            export_conversation_history,
+            save_system_state,
+            load_system_state,
+            query_claude_for_recovery,
+            get_conversation_logs,
+            save_conversation_logs,
+            get_available_profiles,
+            update_profile_system_message,
+            save_api_key,
+            get_api_keys,
+            delete_api_key,
+            save_last_run_data,
+            get_last_run_data
+        ])
+        .plugin(tauri_plugin_app::init())
+        .plugin(tauri_plugin_os::init())
+        .plugin(tauri_plugin_shell::init())
+        .setup(|app| {
+            #[cfg(debug_assertions)]
+            {
+                let window = app.get_window("main").unwrap();
+                window.open_devtools();
+                window.close_devtools();
+            }
+
+            // Try to set working directory to the Python backend root so
+            // relative paths (profiles, poetry) resolve correctly.
+            // We look for a directory that contains `pyproject.toml` and `source/`.
+            let candidate_dirs = vec![
+                PathBuf::from("."),
+                PathBuf::from(".."),
+                PathBuf::from("../.."),
+            ];
+            let mut set_dir = None;
+            for dir in candidate_dirs {
+                let pyproject = dir.join("pyproject.toml");
+                let source_dir = dir.join("source");
+                if pyproject.exists() && source_dir.exists() {
+                    if let Ok(_) = env::set_current_dir(&dir) {
+                        println!("📁 Working directory set to: {}", std::fs::canonicalize(".").unwrap_or_else(|_| dir.clone()).display());
+                        set_dir = Some(dir);
+                        break;
+                    }
+                }
+            }
+            if set_dir.is_none() {
+                println!("⚠️ Could not locate Python backend root; continuing with current directory.");
+            }
+
+            // Auto-start the backend server on app launch
+            let app_handle = app.handle().clone();
+            let state = app.state::<ServerState>();
+
+            // Create default server configuration for auto-start
+            let default_config = ServerConfig {
+                server_host: "0.0.0.0".to_string(),
+                server_port: 10101,
+                expose: false,
+                qr: true,
+                multimodal: true,
+                gpt5: false,
+                profile: "default.py".to_string(),
+                model: Some("gpt-4".to_string()),
+                provider: Some("OpenAI".to_string()),
+                temperature: Some(0.7),
+                max_tokens: Some(2000),
+                context_window: Some(8000),
+                auto_run: Some(false),
+                safety_mode: Some("ask".to_string()),
+                budget_limit: None,
+                custom_system_message: None,
+                local_model: None,
+                api_key: None,
+                api_base: None,
+            };
+
+            // Spawn a task to start the server
+            tokio::spawn(async move {
+                println!("🚀 Auto-starting 01 backend server...");
+
+                match start_01_server(default_config, state, app_handle).await {
+                    Ok(status) => {
+                        println!("✅ Backend server auto-started successfully at: {}", status.url);
+                    }
+                    Err(e) => {
+                        eprintln!("❌ Failed to auto-start backend server: {}", e);
+                    }
+                }
+            });
+
+            Ok(())
+        })
+        .on_window_event(|window, event| match event {
+            tauri::WindowEvent::CloseRequested { .. } => {
+                println!("🛑 App closing, stopping backend server...");
+
+                // Get the app handle and state
+                let app_handle = window.app_handle();
+                let state = app_handle.state::<ServerState>();
+
+                // Stop the server when app closes
+                let rt = tokio::runtime::Runtime::new().unwrap();
+                rt.block_on(async {
+                    let _ = stop_01_server(state, app_handle.clone()).await;
+                });
+
+                println!("✅ Backend server stopped");
+            }
+            _ => {}
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running tauri application");
+}
+
+// Backwards-compat: alias used by an older component
+#[tauri::command]
+async fn send_message_to_server(
+    message: String,
+    state: State<'_, ServerState>,
+) -> Result<String, String> {
+    let mut child_process = state.child_process.lock().unwrap();
+    match child_process.as_mut() {
+        Some(child) => {
+            if let Some(stdin) = child.stdin.as_mut() {
+                use std::io::Write;
+                writeln!(stdin, "{}", message).map_err(|e| format!("Failed to send message: {}", e))?;
+                Ok("Message sent".to_string())
+            } else {
+                Err("Process stdin not available".to_string())
+            }
+        }
+        None => Err("No server process is running".to_string()),
+    }
+}

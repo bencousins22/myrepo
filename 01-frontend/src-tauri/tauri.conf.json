@@ -1,0 +1,83 @@
+{
+  "productName": "Aria AI Terminal",
+  "version": "1.0.0",
+  "identifier": "com.openinterpreter.terminal",
+  "build": {
+    "beforeDevCommand": null,
+    "beforeBuildCommand": "pnpm build",
+    "devUrl": null,
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "security": {
+      "csp": null
+    },
+    "windows": [
+      {
+        "fullscreen": false,
+        "title": "Aria AI - Autonomous AGI Assistant",
+        "center": true,
+        "resizable": true,
+        "decorations": true,
+        "transparent": false,
+        "height": 1000,
+        "width": 1600,
+        "minHeight": 300,
+        "minWidth": 320,
+        "maximizable": true,
+        "minimizable": true,
+        "closable": true
+      }
+    ],
+    "withGlobalTauri": false,
+    "macOSPrivateApi": true
+  },
+  "bundle": {
+    "active": true,
+    "category": "DeveloperTool",
+    "publisher": "OpenInterpreter Community",
+    "homepage": "https://github.com/openinterpreter/01",
+    "copyright": "© 2025 OpenInterpreter Community. All rights reserved.",
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": false,
+        "files": {}
+      },
+      "deb": {
+        "files": {}
+      },
+      "rpm": {
+        "epoch": 0,
+        "files": {},
+        "release": "1"
+      }
+    },
+    "externalBin": [],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "longDescription": "Enhanced AI Terminal for Aria with real-time terminal integration, intelligent error recovery, and comprehensive AI model configuration. Features include multimodal support, persistent memory, mobile connectivity, and advanced process monitoring.",
+    "macOS": {
+      "entitlements": null,
+      "exceptionDomain": "",
+      "frameworks": [],
+      "providerShortName": null,
+      "signingIdentity": null
+    },
+    "resources": [],
+    "shortDescription": "Advanced AI Terminal with intelligent error recovery and real-time process monitoring for Aria",
+    "targets": "all",
+    "windows": {
+      "certificateThumbprint": null,
+      "digestAlgorithm": "sha256",
+      "timestampUrl": "",
+      "nsis": {
+        "installerIcon": "./icons/icon.ico"
+      }
+    }
+  }
+}
